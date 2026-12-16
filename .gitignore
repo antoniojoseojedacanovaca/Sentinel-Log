@@ -37,3 +37,8 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+## Pruebas log ##
+*.log
+*.db
+report.json
