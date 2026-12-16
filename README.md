@@ -1,24 +1,23 @@
 # Sentinel-Log
 
-> Estado: código en preparación. Este repositorio recoge el diseño del proyecto mientras termino de pulir el código para publicarlo.
+Motor de análisis de logs en tiempo real escrito en **Java 17** con procesamiento concurrente, persistencia en **SQLite** mediante **JDBC**, configuración externa (`config.properties`), purga periódica de memoria y pruebas unitarias con **JUnit 5**.
 
-Detector de intrusiones en tiempo real escrito en Java concurrente, con persistencia en SQLite vía JDBC. Analiza logs de servidor para detectar intentos de fuerza bruta, inyección SQL, XSS y escaneo de rutas.
+## Qué detecta y hace
 
-## Qué detecta
+* **Inyección SQL (`SQL_INJECTION`):** Detecta patrones habituales en peticiones HTTP.
+* **XSS (`XSS_ATTEMPT`):** Identifica intentos de inyección de scripts o eventos en la petición.
+* **Escaneo de rutas / *Path Traversal* (`PATH_FUZZING_OR_TRAVERSAL`):** Señala rutas sensibles o saltos de directorio.
+* **Fuerza bruta (`BRUTE_FORCE`):** Contabiliza respuestas `401` o `403` por IP dentro de una ventana temporal configurable.
+* **Inyección de comandos (`COMMAND_INJECTION`):** Detecta inyecciones de comandos.
+* **Persistencia y exportación:** Guarda alertas con `PreparedStatement` en SQLite y exporta un informe en JSON al detener el proceso.
+* **Control de memoria:** Limpia entradas caducadas de IPs inactivas de forma periódica para evitar crecimiento indefinido en memoria.
 
-- **Fuerza bruta:** múltiples intentos de acceso fallidos en una ventana corta.
-- **Inyección SQL:** patrones típicos de SQLi en peticiones registradas.
-- **XSS:** intentos de inyección de scripts en parámetros.
-- **Escaneo de rutas:** sondeo de rutas sensibles o inexistentes.
+## Requisitos y ejecución
 
-## Tecnología
+* **JDK 17** y **Maven**.
+* Ajusta rutas, umbrales y tiempos en `src/main/resources/config.properties`.
 
-- Java (concurrencia)
-- SQLite
-- JDBC
+Para ejecutar los tests unitarios:
 
-## Qué aprendí
-
-- Procesamiento concurrente de eventos en Java.
-- Diseño de reglas de detección sobre logs.
-- Persistencia de alertas con JDBC/SQLite.
+```bash
+mvn test

@@ -21,8 +21,10 @@ public class ThreatDetector {
     );
     private static final Pattern AUTH_FAIL_PATTERN = Pattern.compile("\"\\s+(401|403)\\s+");
 
-    // [PERSONALIZA AQUÍ] Añade una 5ª regla propia (ej: Command Injection con ;cat, |whoami, $(...) )
-    // private static final Pattern CMD_INJECTION_PATTERN = Pattern.compile("...");
+    private static final Pattern CMD_INJECTION_PATTERN = Pattern.compile(
+            "(?i)(;\\s*(ls|cat|whoami|id|uname|wget|curl)|\\|\\s*(sh|bash|cmd)|\\$\\()"
+    );
+
 
     private final int bruteForceThreshold;
     private final long windowMs;
@@ -45,6 +47,9 @@ public class ThreatDetector {
 
         if (SQLI_PATTERN.matcher(line).find()) {
             detected.add(new Alert(ip, "SQL_INJECTION", "CRITICAL", line));
+        }
+        if (CMD_INJECTION_PATTERN.matcher(line).find()) {
+            detected.add(new Alert(ip, "COMMAND_INJECTION", "CRITICAL", line));
         }
         if (XSS_PATTERN.matcher(line).find()) {
             detected.add(new Alert(ip, "XSS_ATTEMPT", "HIGH", line));
