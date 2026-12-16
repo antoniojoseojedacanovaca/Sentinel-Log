@@ -9,7 +9,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ThreatDetector {
-    // Regex precompiladas una sola vez para no saturar CPU ni Garbage Collector
     private static final Pattern IP_PATTERN = Pattern.compile("^(\\d{1,3}(?:\\.\\d{1,3}){3})");
     private static final Pattern SQLI_PATTERN = Pattern.compile(
             "(?i)(union\\s+select|or\\s+1=1|drop\\s+table|--|;\\s*select|'|%27|%20or%20)"
@@ -22,10 +21,23 @@ public class ThreatDetector {
     );
     private static final Pattern AUTH_FAIL_PATTERN = Pattern.compile("\"\\s+(401|403)\\s+");
 
-    private static final int BRUTE_FORCE_THRESHOLD = 5;
-    private static final long WINDOW_MS = 60_000L; // Ventana temporal de 60 segundos
+    // [PERSONALIZA AQUÍ] Añade una 5ª regla propia (ej: Command Injection con ;cat, |whoami, $(...) )
+    // private static final Pattern CMD_INJECTION_PATTERN = Pattern.compile("...");
 
+    private final int bruteForceThreshold;
+    private final long windowMs;
     private final ConcurrentHashMap<String, Deque<Long>> failedAttempts = new ConcurrentHashMap<>();
+
+    // Constructor por defecto (para mantener compatibilidad con los tests)
+    public ThreatDetector() {
+        this(5, 60_000L);
+    }
+
+    // Constructor configurable desde config.properties
+    public ThreatDetector(int bruteForceThreshold, long windowMs) {
+        this.bruteForceThreshold = bruteForceThreshold;
+        this.windowMs = windowMs;
+    }
 
     public List<Alert> analyzeLine(String line) {
         List<Alert> detected = new ArrayList<>();
@@ -44,6 +56,7 @@ public class ThreatDetector {
             detected.add(new Alert(ip, "BRUTE_FORCE", "HIGH", line));
         }
 
+
         return detected;
     }
 
@@ -52,11 +65,37 @@ public class ThreatDetector {
         Deque<Long> timestamps = failedAttempts.computeIfAbsent(ip, k -> new ConcurrentLinkedDeque<>());
         timestamps.addLast(now);
 
-        // Purgar eventos fuera de la ventana temporal
-        while (!timestamps.isEmpty() && (now - timestamps.peekFirst()) > WINDOW_MS) {
+        while (!timestamps.isEmpty() && (now - timestamps.peekFirst()) > windowMs) {
             timestamps.pollFirst();
         }
-        return timestamps.size() >= BRUTE_FORCE_THRESHOLD;
+        return timestamps.size() >= bruteForceThreshold;
+    }
+
+    /**
+     * Purga entradas caducadas del ConcurrentHashMap para evitar fugas de memoria (Memory Leak)
+     * ante ataques distribuidos desde miles de IPs distintas.
+     */
+    public int cleanupStaleEntries() {
+        long now = System.currentTimeMillis();
+        int removedIps = 0;
+
+        for (var entry : failedAttempts.entrySet()) {
+            Deque<Long> timestamps = entry.getValue();
+            while (!timestamps.isEmpty() && (now - timestamps.peekFirst()) > windowMs) {
+                timestamps.pollFirst();
+            }
+            if (timestamps.isEmpty()) {
+                // remove(clave, valor) es atómico y evita borrar si otro hilo acaba de insertar algo
+                if (failedAttempts.remove(entry.getKey(), timestamps)) {
+                    removedIps++;
+                }
+            }
+        }
+        return removedIps;
+    }
+
+    public int getTrackedIpsCount() {
+        return failedAttempts.size();
     }
 
     private String extractIp(String line) {
