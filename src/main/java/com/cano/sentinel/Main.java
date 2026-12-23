@@ -4,6 +4,8 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
+import java.nio.file.Path;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
@@ -15,9 +17,10 @@ public class Main {
     private static volatile boolean running = true;
 
     public static void main(String[] args) {
-        Properties config = loadConfig();
+        Path configPath = resolveConfigPath(args);
+        Properties config = loadConfig(configPath);
 
-        String logPath = args.length > 0 ? args[0] : config.getProperty("log.path", "access.log");
+        String logPath = config.getProperty("log.path", "access.log");
         String dbPath = config.getProperty("db.path", "sentinel_alerts.db");
         String jsonExportPath = config.getProperty("json.export.path", "alerts_report.json");
         int threshold = Integer.parseInt(config.getProperty("bruteforce.threshold", "5"));
@@ -95,17 +98,42 @@ public class Main {
         }
     }
 
-    private static Properties loadConfig() {
+    private static Properties loadConfig(Path configPath) {
         Properties props = new Properties();
-        try (InputStream is = Main.class.getClassLoader().getResourceAsStream("config.properties")) {
-            if (is != null) {
-                props.load(is);
-            } else {
-                System.out.println("[WARN] config.properties no encontrado, usando valores por defecto.");
-            }
+        if(!Files.exists(configPath)){
+            System.err.println("[ERROR] Archivo de configuración no encontrado en: " + configPath);
+            System.err.println("[INFO] Copia 'config.example.properties' como 'config.properties' y ajusta tus rutas.");
+            System.exit(1);
+        }
+        if(!Files.isRegularFile(configPath)){
+            System.err.println("[ERROR] La ruta de configuración no es un archivo válido (puede ser una carpeta): " + configPath);
+            System.exit(1);
+        }
+        if(!Files.isReadable(configPath)){
+            System.err.println("[ERROR] Sin permisos de lectura para el archivo de configuración: " + configPath);
+            System.exit(1);
+        }
+        try (InputStream is = Files.newInputStream(configPath)) {
+            props.load(is);
+            System.err.println("[CFG] Configuración cargada desde: " + configPath);
         } catch (IOException e) {
-            System.err.println("[WARN] Error leyendo config.properties: " + e.getMessage());
+            System.err.println("[ERROR] Error de E/S leyendo " + configPath + ": " + e.getMessage());
+            System.exit(1);
         }
         return props;
+    }
+
+    private static Path resolveConfigPath(String[] args){
+        for (int i = 0; i < args.length; i++) {
+            if ("--config".equals(args[i])){
+                if(i + 1 >= args.length || args[i+1].isBlank()) {
+                    System.err.println("[ERROR] El argumento --config se ha escrito pero falta la ruta del archivo o está vacía.");
+                    System.err.println("Uso: java -jar sentinel-log-1.0.0.jar [--config RUTA]");
+                    System.exit(1);
+                }
+                return Path.of(args[i+1]).toAbsolutePath().normalize();
+            }
+        }
+        return Path.of("config.properties").toAbsolutePath().normalize();
     }
 }

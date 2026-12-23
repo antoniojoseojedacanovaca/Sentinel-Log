@@ -42,3 +42,6 @@ build/
 *.log
 *.db
 report.json
+
+## Archivo pruebas locales ##
+config.properties
