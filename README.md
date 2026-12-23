@@ -20,7 +20,7 @@ Motor de análisis de logs en tiempo real escrito en **Java 17** con procesamien
 Para arrancar la aplicación:
 
 * En Windows, ejecuta `run.bat`.
-* En Linux, ejecuta `./run.sh`.
+* En Linux y macOS, ejecuta `./run.sh`.
 
 Para ejecutar los tests unitarios:
 
