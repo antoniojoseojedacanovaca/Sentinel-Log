@@ -15,7 +15,12 @@ Motor de análisis de logs en tiempo real escrito en **Java 17** con procesamien
 ## Requisitos y ejecución
 
 * **JDK 17** y **Maven**.
-* Ajusta rutas, umbrales y tiempos en `src/main/resources/config.properties`.
+* Copia `config.example.properties` a `config.properties` y ajusta ahí las rutas, los umbrales y los tiempos.
+
+Para arrancar la aplicación:
+
+* En Windows, ejecuta `run.bat`.
+* En Linux, ejecuta `./run.sh`.
 
 Para ejecutar los tests unitarios:
 
